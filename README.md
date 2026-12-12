@@ -24,7 +24,7 @@ Each skill includes **when to apply it, enforceable rules, code examples, and ve
 
 ## Install with npm (Node.js 20+)
 
-After the package is published to npm:
+After the package is published to npm, pass `--yes` to install in a terminal or CI. Use `--dry-run` to preview the files without writing them.
 
 ```sh
 npx @drenhaziri/blazor-skills install --all --agent codex --yes

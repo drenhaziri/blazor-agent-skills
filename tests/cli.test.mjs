@@ -4,7 +4,7 @@ import { link, mkdtemp, mkdir, stat, symlink, readFile, writeFile, readdir, rm }
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 const cli=resolve('cli/index.mjs');
 function run(dir,...args) { return execFileSync(process.execPath,[cli,'install','--dir',dir,'--yes',...args],{encoding:'utf8'}); }
 test('selective install, idempotency, no AGENTS overwrite, forced update', async () => {
@@ -22,10 +22,24 @@ test('selective install, idempotency, no AGENTS overwrite, forced update', async
   assert.equal(await readFile(join(dir,'AGENTS.md'),'utf8'),'keep');
  } finally { await rm(dir,{recursive:true,force:true}); }
 });
-test('dry run does not write files',async()=>{
- const dir=await mkdtemp(join(tmpdir(),'blazor-skills-'));
- try { run(dir,'--dry-run','--all'); assert.deepEqual(await readdir(dir),[]); }
- finally { await rm(dir,{recursive:true,force:true}); }
+test('noninteractive installs require --yes and allow previews without it', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'blazor-skills-'));
+  const invoke = (...args) => spawnSync(process.execPath, [cli, ...args], {
+    cwd: dir, stdio: 'pipe', encoding: 'utf8'
+  });
+  try {
+    const install = invoke();
+    assert.equal(install.status, 1);
+    assert.match(install.stderr, /Pass --yes/);
+    assert.deepEqual(await readdir(dir), []);
+
+    const preview = invoke('--dry-run');
+    assert.equal(preview.status, 0);
+    assert.match(preview.stdout, /^PLAN /m);
+    assert.deepEqual(await readdir(dir), []);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 test('unknown skills and invalid agents fail',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'blazor-skills-'));

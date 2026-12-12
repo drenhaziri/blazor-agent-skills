@@ -22,6 +22,7 @@ const agents = {
 };
 
 const usage = `Usage: blazor-skills [install|list] [skill ...] [--agent codex,claude,cursor,copilot] [--dir PATH] [--all] [--yes] [--private-checkout] [--force] [--dry-run]
+Pass --yes to install or --dry-run to preview.
 --private-checkout installs into a fresh private clone of the selected Git repository.
 Defaults: install all skills for codex in current directory. Existing skill files are never overwritten unless --force is supplied.
 `;
@@ -107,7 +108,7 @@ if (!existsSync(dir) || !(await stat(dir)).isDirectory()) {
   process.exit(1);
 }
 
-if (!yes && !dryRun && process.stdin.isTTY) {
+if (!yes && !dryRun) {
   fail('Pass --yes to confirm installation (or --dry-run to preview).');
   process.exit(1);
 }
