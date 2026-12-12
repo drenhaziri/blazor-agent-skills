@@ -35,6 +35,9 @@ npx @drenhaziri/blazor-skills install --all --agent cursor,copilot --dry-run
 
 The CLI installs canonical `SKILL.md` files into `.agents/skills` (Codex), `.claude/skills` (Claude), `.cursor/skills` (Cursor), or `.github/skills` (Copilot). It does **not** edit project `AGENTS.md` or `CLAUDE.md`, execute downloaded code, or overwrite existing skills unless `--force` is explicitly passed. `--dir` selects a project root. Existing installations can be updated with `--force` after reviewing changes; this is not a remote update mechanism. Verify agent support and discovery for your installed version.
 
+The installer resolves the selected project root and rejects symbolic links beneath it on the destination path, including during a dry run. Ordinary installs use exclusive file creation. In shared or untrusted environments, install in a private checkout whose directory and parent are under your exclusive control for the duration of the install. Use a separate account or an isolated CI runner if untrusted processes share your account. A process with write access can replace a checked directory before the CLI writes.
+
+
 **Optional project instruction:** add this line to your own `AGENTS.md` (and point `CLAUDE.md` at it if desired):
 
 > For Blazor work, load the relevant skills from your agent's installed skills directory. Apply `coding-agent-guardrails` and `blazor-architecture` for component changes; load other skills only when relevant. Keep business rules out of components and do not modify shared components for feature-specific needs without authorization.
