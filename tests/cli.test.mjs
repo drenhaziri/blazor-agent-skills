@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { link, mkdtemp, mkdir, symlink, readFile, writeFile, readdir, rm } from 'node:fs/promises';
+import { link, mkdtemp, mkdir, stat, symlink, readFile, writeFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -71,4 +71,37 @@ test('concurrent ordinary installs produce one write and one skip', async () => 
   assert.equal(await readFile(join(dir, '.agents/skills/blazor-architecture/SKILL.md'), 'utf8'),
    await readFile(resolve('skills/blazor-architecture/SKILL.md'), 'utf8'));
  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('private checkout installs only into a fresh clone and cleans up failures', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'blazor-private-test-'));
+  const temp = join(dir, 'temp');
+  const repo = join(dir, 'repo');
+  const install = (...flags) => execFileSync(process.execPath, [
+    cli, 'install', '--dir', repo, '--yes', '--private-checkout', 'blazor-architecture', ...flags
+  ], { encoding: 'utf8', env: { ...process.env, TMPDIR: temp, TEMP: temp, TMP: temp } });
+  try {
+    await mkdir(temp);
+    await mkdir(repo);
+    assert.throws(() => install('--dry-run'), /cannot be combined/);
+    assert.throws(() => install(), /git clone/);
+    assert.deepEqual((await readdir(temp)).filter(name => name.startsWith('blazor-checkout-')), []);
+
+    execFileSync('git', ['init', '--quiet', repo]);
+    await writeFile(join(repo, 'tracked'), 'committed');
+    execFileSync('git', ['-C', repo, 'add', 'tracked']);
+    execFileSync('git', ['-C', repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
+      '-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', 'initial']);
+    await writeFile(join(repo, 'tracked'), 'local edit');
+
+    const output = install();
+    const [, checkout] = output.match(/^Private checkout: (.+)$/m);
+    assert.equal(await readFile(join(checkout, 'tracked'), 'utf8'), 'committed');
+    assert.match(await readFile(join(checkout, '.agents/skills/blazor-architecture/SKILL.md'), 'utf8'),
+      /name: blazor-architecture/);
+    assert.deepEqual((await readdir(repo)).sort(), ['.git', 'tracked']);
+    if (process.platform !== 'win32') assert.equal((await stat(checkout)).mode & 0o077, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

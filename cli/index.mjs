@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-import { constants, copyFile, lstat, mkdir, readdir, realpath, stat } from 'node:fs/promises';
+import { constants, copyFile, lstat, mkdir, mkdtemp, readdir, realpath, rm, stat } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { existsSync } from 'node:fs';
 import { resolve, join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +21,8 @@ const agents = {
   copilot: '.github/skills'
 };
 
-const usage = `Usage: blazor-skills [install|list] [skill ...] [--agent codex,claude,cursor,copilot] [--dir PATH] [--all] [--yes] [--force] [--dry-run]
+const usage = `Usage: blazor-skills [install|list] [skill ...] [--agent codex,claude,cursor,copilot] [--dir PATH] [--all] [--yes] [--private-checkout] [--force] [--dry-run]
+--private-checkout installs into a fresh private clone of the selected Git repository.
 Defaults: install all skills for codex in current directory. Existing skill files are never overwritten unless --force is supplied.
 `;
 
@@ -48,6 +51,7 @@ let dir = process.cwd(),
   selectedAgents = ['codex'],
   force = false,
   dryRun = false,
+  privateCheckout = false,
   yes = false,
   all = false;
 
@@ -65,6 +69,7 @@ for (let i = 0; i < args.length; i++) {
     if (a === '--dir') dir = resolve(v);
     else selectedAgents = v.split(',');
   } else if (a === '--force') force = true;
+  else if (a === '--private-checkout') privateCheckout = true;
   else if (a === '--dry-run') dryRun = true;
   else if (a === '--yes') yes = true;
   else if (a === '--all') all = true;
@@ -72,6 +77,11 @@ for (let i = 0; i < args.length; i++) {
     fail(`Unknown option ${a}`);
     process.exit(1);
   } else names.push(a);
+}
+
+if (privateCheckout && dryRun) {
+  fail('--private-checkout creates a checkout and cannot be combined with --dry-run');
+  process.exit(1);
 }
 
 if (names.length && all) {
@@ -153,10 +163,21 @@ async function installSkill(root, agent, name) {
   return true;
 }
 
-const root = await realpath(dir);
+let checkout;
 let installed = 0, skipped = 0;
 
 try {
+  if (privateCheckout) {
+    const repository = await realpath(dir);
+    checkout = await mkdtemp(join(await realpath(tmpdir()), 'blazor-checkout-'));
+    execFileSync('git', ['clone', '--no-local', '--template=', '--', repository, checkout], {
+      cwd: checkout,
+      stdio: ['ignore', 'ignore', 'pipe']
+    });
+    dir = checkout;
+  }
+
+  const root = await realpath(dir);
   for (const agent of [...new Set(selectedAgents)])
     for (const name of skills) {
       const target = join(dir, agents[agent], name, 'SKILL.md');
@@ -169,9 +190,11 @@ try {
       }
     }
 } catch (error) {
+  if (checkout) await rm(checkout, { recursive: true, force: true });
   fail(error.message);
   process.exit(1);
 }
 
+if (checkout) console.log(`Private checkout: ${checkout}`);
 console.log(`${dryRun ? 'Planned' : 'Installed'} ${installed} skill files; skipped ${skipped}.`);
 console.log('Project AGENTS.md / CLAUDE.md were not changed. See README for optional agent instructions.');

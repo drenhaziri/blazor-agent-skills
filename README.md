@@ -35,8 +35,17 @@ npx @drenhaziri/blazor-skills install --all --agent cursor,copilot --dry-run
 
 The CLI installs canonical `SKILL.md` files into `.agents/skills` (Codex), `.claude/skills` (Claude), `.cursor/skills` (Cursor), or `.github/skills` (Copilot). It does **not** edit project `AGENTS.md` or `CLAUDE.md`, execute downloaded code, or overwrite existing skills unless `--force` is explicitly passed. `--dir` selects a project root. Existing installations can be updated with `--force` after reviewing changes; this is not a remote update mechanism. Verify agent support and discovery for your installed version.
 
-The installer resolves the selected project root and rejects symbolic links beneath it on the destination path, including during a dry run. Ordinary installs use exclusive file creation. In shared or untrusted environments, install in a private checkout whose directory and parent are under your exclusive control for the duration of the install. Use a separate account or an isolated CI runner if untrusted processes share your account. A process with write access can replace a checked directory before the CLI writes.
+The installer resolves the selected project root and rejects symbolic links beneath it on the destination path, including during a dry run. Ordinary installs use exclusive file creation.
 
+If other users can modify the destination, install into a private checkout:
+
+```sh
+blazor-skills install --dir /path/to/project --private-checkout --all --yes
+```
+
+This requires Git and trusted source repository metadata. The CLI clones the repository’s committed HEAD into a fresh directory under your system temporary directory, installs there, and prints the checkout path. Local edits and untracked files are excluded. Review or commit the result in that checkout before removing it. Use a trusted temporary directory with private access for newly created directories.
+
+If untrusted jobs share your OS account or can modify the source Git metadata, use a fresh isolated runner, check out the project from a trusted remote, and run the ordinary installer there. A process with the same filesystem access can replace a checked directory before the installer writes.
 
 **Optional project instruction:** add this line to your own `AGENTS.md` (and point `CLAUDE.md` at it if desired):
 
