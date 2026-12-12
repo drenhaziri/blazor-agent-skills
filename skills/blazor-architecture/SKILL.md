@@ -9,6 +9,7 @@ description: Component boundaries, reuse, modularity, and service separation. Us
 Creating or changing components, shared UI libraries, feature modules, or application-service integration.
 
 ## Rules
+- Razor derives the component class name from its filename. Give injected properties and other members distinct names. For example, in `Orders.razor`, use `@inject IOrders OrderService`. An injected property named `Orders` causes compiler error CS0542.
 - Keep domain decisions, business validation, workflows, and authorization enforcement outside `.razor` and `.razor.cs`. UI state, event wiring, formatting, and presentation behavior belong in components.
 - Do not alter shared components for a single module's needs without explicit authorization. Prefer composition, parameters, templates, callbacks, or a feature-specific wrapper.
 - Do not couple shared components to module-specific services, domain entities, DTOs, enums, or ViewModels. Generic `TItem` and presentation contracts are permitted: the shared component must not inspect the business meaning of the type.
@@ -38,4 +39,4 @@ public Task<DiscountQuote> QuoteDiscountAsync(OrderId orderId, CancellationToken
 A component may toggle `isDialogOpen` and invoke this service; it must not decide discount eligibility.
 
 ## Verify
-Inspect shared-component consumers and public parameters; ensure no feature-specific imports or dependencies were introduced. Check that domain decisions are enforced by the application/domain layer.
+Inspect shared-component consumers and public parameters; ensure no feature-specific imports or dependencies were introduced. Check that domain decisions are enforced by the application/domain layer. Build the consuming Razor project to catch generated C# naming conflicts.
