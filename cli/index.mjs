@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { constants, copyFile, lstat, mkdir, mkdtemp, readdir, realpath, rm, stat } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { existsSync } from 'node:fs';
 import { resolve, join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +24,7 @@ const agents = {
 const usage = `Usage: blazor-skills [install|list] [skill ...] [--agent codex,claude,cursor,copilot] [--dir PATH] [--all] [--yes] [--private-checkout] [--force] [--dry-run]
 Pass --yes to install or --dry-run to preview.
 --private-checkout installs into a fresh private clone of the selected Git repository.
-Defaults: install all skills for codex in current directory. Existing skill files are never overwritten unless --force is supplied.
+Defaults: install all skills for codex in ~/.agents/skills. Use --dir . for a project install. Existing skill files are never overwritten unless --force is supplied.
 `;
 
 function fail(msg) {
@@ -48,7 +48,7 @@ if (command === 'list') {
   process.exit(0);
 }
 
-let dir = process.cwd(),
+let dir,
   selectedAgents = ['codex'],
   force = false,
   dryRun = false,
@@ -102,6 +102,10 @@ for (const agent of selectedAgents)
     fail(`Unsupported agent: ${agent}`);
     process.exit(1);
   }
+
+const userInstall = dir === undefined && !privateCheckout;
+dir ??= userInstall ? homedir() : process.cwd();
+if (userInstall) agents.copilot = '.copilot/skills';
 
 if (!existsSync(dir) || !(await stat(dir)).isDirectory()) {
   fail(`Target directory does not exist: ${dir}`);
